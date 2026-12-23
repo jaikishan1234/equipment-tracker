@@ -7,6 +7,7 @@ import {
   getEquipmentById,
   updateEquipment,
 } from "../controllers/equipment.controller.js";
+import { protect } from "../middleware/auth.middleware.js";
 import { validate } from "../middleware/validate.middleware.js";
 import {
   createEquipmentValidator,
@@ -15,6 +16,8 @@ import {
 } from "../validators/equipment.validator.js";
 
 const router = express.Router();
+
+router.use(protect);
 
 router.get("/", getEquipment);
 router.get("/:id", validateEquipmentId, validate, getEquipmentById);
