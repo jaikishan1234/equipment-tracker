@@ -6,6 +6,7 @@ import morgan from "morgan";
 
 import env from "./config/env.js";
 import { errorHandler, notFoundHandler } from "./middleware/error.middleware.js";
+import equipmentRoutes from "./routes/equipment.routes.js";
 
 const app = express();
 
@@ -20,6 +21,9 @@ app.use(cookieParser());
 app.get("/api/health", (req, res) => {
   res.status(200).json({ success: true, message: "Equipment Tracker API is running" });
 });
+
+// Equipment routes
+app.use("/api/equipment", equipmentRoutes);
 
 // Error handling
 app.use(notFoundHandler);
