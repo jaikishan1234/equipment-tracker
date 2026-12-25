@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Plus } from 'lucide-react'
 import { Header } from '../components/Header.jsx'
+import { DeleteEquipmentDialog } from '../features/equipment/DeleteEquipmentDialog.jsx'
 import { EquipmentForm } from '../features/equipment/EquipmentForm.jsx'
 import { EquipmentSummary } from '../features/equipment/EquipmentSummary.jsx'
 import { EquipmentTable } from '../features/equipment/EquipmentTable.jsx'
@@ -12,6 +13,7 @@ export function DashboardPage() {
   const [error, setError] = useState('')
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [selectedEquipment, setSelectedEquipment] = useState(null)
+  const [equipmentToDelete, setEquipmentToDelete] = useState(null)
 
   async function fetchEquipment() {
     setLoading(true)
@@ -65,6 +67,20 @@ export function DashboardPage() {
     }
   }
 
+  function handleDeleteEquipment(item) {
+    setEquipmentToDelete(item)
+  }
+
+  function handleCloseDeleteDialog() {
+    setEquipmentToDelete(null)
+  }
+
+  function handleEquipmentDeleted(deletedId) {
+    setEquipment((current) =>
+      current.filter((item) => item._id !== deletedId),
+    )
+  }
+
   return (
     <div className="min-h-screen bg-slate-50">
       <Header />
@@ -81,7 +97,8 @@ export function DashboardPage() {
           <button
             type="button"
             onClick={handleAddEquipment}
-            className="flex items-center gap-2 rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-800"
+            disabled={loading || Boolean(error)}
+            className="flex items-center gap-2 rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
           >
             <Plus className="h-4 w-4" />
             Add Equipment
@@ -111,7 +128,11 @@ export function DashboardPage() {
         {!loading && !error && (
           <>
             <EquipmentSummary equipment={equipment} />
-            <EquipmentTable equipment={equipment} onEdit={handleEditEquipment} />
+            <EquipmentTable
+              equipment={equipment}
+              onEdit={handleEditEquipment}
+              onDelete={handleDeleteEquipment}
+            />
           </>
         )}
       </main>
@@ -121,6 +142,14 @@ export function DashboardPage() {
           equipment={selectedEquipment}
           onClose={handleCloseForm}
           onSuccess={handleEquipmentSaved}
+        />
+      )}
+
+      {equipmentToDelete && (
+        <DeleteEquipmentDialog
+          equipment={equipmentToDelete}
+          onClose={handleCloseDeleteDialog}
+          onSuccess={handleEquipmentDeleted}
         />
       )}
     </div>

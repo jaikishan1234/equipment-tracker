@@ -1,7 +1,7 @@
 import { PackageOpen, Pencil, Trash } from 'lucide-react'
 import { StatusBadge } from './StatusBadge.jsx'
 
-export function EquipmentTable({ equipment, onEdit }) {
+export function EquipmentTable({ equipment, onEdit, onDelete }) {
   return (
     <section className="mt-6 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
       <div className="flex items-center justify-between px-5 py-4">
@@ -58,9 +58,9 @@ export function EquipmentTable({ equipment, onEdit }) {
                       </button>
                       <button
                         type="button"
-                        disabled
+                        onClick={() => onDelete(item)}
                         aria-label={`Delete ${item.name}`}
-                        className="rounded-lg border border-slate-300 p-2 text-slate-500 disabled:cursor-not-allowed disabled:opacity-50"
+                        className="rounded-lg border border-slate-300 p-2 text-slate-500 hover:border-red-300 hover:bg-red-50 hover:text-red-600"
                       >
                         <Trash className="h-4 w-4" />
                       </button>
