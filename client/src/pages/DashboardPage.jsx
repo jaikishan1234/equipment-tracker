@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Header } from '../components/Header.jsx'
 import { EquipmentSummary } from '../features/equipment/EquipmentSummary.jsx'
+import { EquipmentTable } from '../features/equipment/EquipmentTable.jsx'
 import { getEquipment } from '../features/equipment/equipment.api.js'
 
 export function DashboardPage() {
@@ -64,7 +65,12 @@ export function DashboardPage() {
           </div>
         )}
 
-        {!loading && !error && <EquipmentSummary equipment={equipment} />}
+        {!loading && !error && (
+          <>
+            <EquipmentSummary equipment={equipment} />
+            <EquipmentTable equipment={equipment} />
+          </>
+        )}
       </main>
     </div>
   )
