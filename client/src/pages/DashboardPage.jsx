@@ -8,6 +8,21 @@ import { EquipmentSummary } from '../features/equipment/EquipmentSummary.jsx'
 import { EquipmentTable } from '../features/equipment/EquipmentTable.jsx'
 import { getEquipment } from '../features/equipment/equipment.api.js'
 
+const socketStatusConfig = {
+  connected: {
+    dotClassName: 'bg-green-500',
+    text: 'Live updates active',
+  },
+  connecting: {
+    dotClassName: 'bg-amber-500',
+    text: 'Reconnecting...',
+  },
+  unavailable: {
+    dotClassName: 'bg-red-500',
+    text: 'Live updates unavailable',
+  },
+}
+
 export function DashboardPage() {
   const [equipment, setEquipment] = useState([])
   const [loading, setLoading] = useState(true)
@@ -15,6 +30,7 @@ export function DashboardPage() {
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [selectedEquipment, setSelectedEquipment] = useState(null)
   const [equipmentToDelete, setEquipmentToDelete] = useState(null)
+  const [socketStatus, setSocketStatus] = useState('connecting')
   const equipmentVersionRef = useRef(0)
   const latestFetchRef = useRef(0)
 
@@ -91,7 +107,24 @@ export function DashboardPage() {
 
   useEffect(() => {
     function handleConnect() {
+      setSocketStatus('connected')
       fetchEquipment()
+    }
+
+    function handleDisconnect() {
+      setSocketStatus(socket.active ? 'connecting' : 'unavailable')
+    }
+
+    function handleConnectError() {
+      setSocketStatus(socket.active ? 'connecting' : 'unavailable')
+    }
+
+    function handleReconnectAttempt() {
+      setSocketStatus('connecting')
+    }
+
+    function handleReconnectFailed() {
+      setSocketStatus('unavailable')
     }
 
     function handleEquipmentCreated(createdEquipment) {
@@ -107,6 +140,10 @@ export function DashboardPage() {
     }
 
     socket.on('connect', handleConnect)
+    socket.on('disconnect', handleDisconnect)
+    socket.on('connect_error', handleConnectError)
+    socket.io.on('reconnect_attempt', handleReconnectAttempt)
+    socket.io.on('reconnect_failed', handleReconnectFailed)
     socket.on('equipment:created', handleEquipmentCreated)
     socket.on('equipment:updated', handleEquipmentUpdated)
     socket.on('equipment:deleted', handleEquipmentDeleted)
@@ -114,6 +151,10 @@ export function DashboardPage() {
 
     return () => {
       socket.off('connect', handleConnect)
+      socket.off('disconnect', handleDisconnect)
+      socket.off('connect_error', handleConnectError)
+      socket.io.off('reconnect_attempt', handleReconnectAttempt)
+      socket.io.off('reconnect_failed', handleReconnectFailed)
       socket.off('equipment:created', handleEquipmentCreated)
       socket.off('equipment:updated', handleEquipmentUpdated)
       socket.off('equipment:deleted', handleEquipmentDeleted)
@@ -163,6 +204,17 @@ export function DashboardPage() {
             </h1>
             <p className="mt-1 text-sm text-slate-600">
               Track and manage your equipment inventory.
+            </p>
+            <p
+              role="status"
+              aria-live="polite"
+              className="mt-2 flex items-center gap-2 text-sm text-slate-600"
+            >
+              <span
+                aria-hidden="true"
+                className={`h-2.5 w-2.5 rounded-full ${socketStatusConfig[socketStatus].dotClassName}`}
+              />
+              {socketStatusConfig[socketStatus].text}
             </p>
           </div>
           <button
