@@ -1,0 +1,39 @@
+services:
+  mongodb:
+    image: mongo:8.0
+    volumes:
+      - mongodb_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  server:
+    build: ./server
+    ports:
+      - "5000:5000"
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    environment:
+      MONGODB_URI: "mongodb://mongodb:27017/equipment-tracker"
+      PORT: "5000"
+      CLIENT_URL: "http://localhost:3000"
+      NODE_ENV: development
+      JWT_SECRET: "${JWT_SECRET:?JWT_SECRET is required}"
+
+  client:
+    build:
+      context: ./client
+      args:
+        VITE_API_URL: "http://localhost:5000/api"
+        VITE_SOCKET_URL: "http://localhost:5000"
+    ports:
+      - "3000:80"
+    depends_on:
+      - server
+
+volumes:
+  mongodb_data:
