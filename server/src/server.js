@@ -3,9 +3,11 @@ import http from "node:http";
 import app from "./app.js";
 import { connectDB, disconnectDB } from "./config/db.js";
 import env from "./config/env.js";
+import { initSocket } from "./sockets/socket.js";
 
-// Create HTTP server (also used for Socket.IO later)
+// Create HTTP server (also used for Socket.IO)
 const server = http.createServer(app);
+const io = initSocket(server);
 
 let isShuttingDown = false;
 
@@ -15,7 +17,8 @@ const shutdown = (signal) => {
 
   console.log(`${signal} received. Shutting down...`);
 
-  server.close(async (error) => {
+  // io.close() disconnects Socket.IO clients and closes the HTTP server once
+  io.close(async (error) => {
     if (error) {
       console.error("Error while closing server:", error);
       process.exit(1);
