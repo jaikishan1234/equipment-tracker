@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
+import { Plus } from 'lucide-react'
 import { Header } from '../components/Header.jsx'
+import { EquipmentForm } from '../features/equipment/EquipmentForm.jsx'
 import { EquipmentSummary } from '../features/equipment/EquipmentSummary.jsx'
 import { EquipmentTable } from '../features/equipment/EquipmentTable.jsx'
 import { getEquipment } from '../features/equipment/equipment.api.js'
@@ -8,6 +10,8 @@ export function DashboardPage() {
   const [equipment, setEquipment] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [isFormOpen, setIsFormOpen] = useState(false)
+  const [selectedEquipment, setSelectedEquipment] = useState(null)
 
   async function fetchEquipment() {
     setLoading(true)
@@ -34,16 +38,55 @@ export function DashboardPage() {
     loadEquipment()
   }, [])
 
+  function handleAddEquipment() {
+    setSelectedEquipment(null)
+    setIsFormOpen(true)
+  }
+
+  function handleEditEquipment(item) {
+    setSelectedEquipment(item)
+    setIsFormOpen(true)
+  }
+
+  function handleCloseForm() {
+    setIsFormOpen(false)
+    setSelectedEquipment(null)
+  }
+
+  function handleEquipmentSaved(savedEquipment) {
+    if (selectedEquipment) {
+      setEquipment((current) =>
+        current.map((item) =>
+          item._id === savedEquipment._id ? savedEquipment : item,
+        ),
+      )
+    } else {
+      setEquipment((current) => [savedEquipment, ...current])
+    }
+  }
+
   return (
     <div className="min-h-screen bg-slate-50">
       <Header />
       <main className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-        <h1 className="text-2xl font-semibold text-slate-900">
-          Equipment Dashboard
-        </h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Track and manage your equipment inventory.
-        </p>
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h1 className="text-2xl font-semibold text-slate-900">
+              Equipment Dashboard
+            </h1>
+            <p className="mt-1 text-sm text-slate-600">
+              Track and manage your equipment inventory.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={handleAddEquipment}
+            className="flex items-center gap-2 rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-800"
+          >
+            <Plus className="h-4 w-4" />
+            Add Equipment
+          </button>
+        </div>
 
         {loading && (
           <p className="mt-6 text-sm text-slate-600">Loading equipment...</p>
@@ -68,10 +111,18 @@ export function DashboardPage() {
         {!loading && !error && (
           <>
             <EquipmentSummary equipment={equipment} />
-            <EquipmentTable equipment={equipment} />
+            <EquipmentTable equipment={equipment} onEdit={handleEditEquipment} />
           </>
         )}
       </main>
+
+      {isFormOpen && (
+        <EquipmentForm
+          equipment={selectedEquipment}
+          onClose={handleCloseForm}
+          onSuccess={handleEquipmentSaved}
+        />
+      )}
     </div>
   )
 }
