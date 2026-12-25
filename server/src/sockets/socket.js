@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 import { Server } from "socket.io";
 import jwt from "jsonwebtoken";
 import mongoose from "mongoose";
@@ -35,6 +37,10 @@ function getTokenFromCookieHeader(cookieHeader) {
   return null;
 }
 
+function getTokenFingerprint(token) {
+  return createHash("sha256").update(token).digest("hex");
+}
+
 export function initSocket(server) {
   if (io) {
     return io;
@@ -68,7 +74,10 @@ export function initSocket(server) {
         algorithms: ["HS256"],
       });
 
-      if (!mongoose.isObjectIdOrHexString(decoded.id)) {
+      if (
+        !mongoose.isObjectIdOrHexString(decoded.id) ||
+        !Number.isFinite(decoded.exp)
+      ) {
         return next(new Error("Unauthorized"));
       }
 
@@ -78,12 +87,37 @@ export function initSocket(server) {
         return next(new Error("Unauthorized"));
       }
 
+      const expiresAtMs = decoded.exp * 1000;
+
+      if (expiresAtMs <= Date.now()) {
+        return next(new Error("Unauthorized"));
+      }
+
       socket.data.userId = user._id.toString();
+      socket.data.tokenFingerprint = getTokenFingerprint(token);
+      socket.data.tokenExpiresAt = expiresAtMs;
 
       return next();
     } catch {
       return next(new Error("Unauthorized"));
     }
+  });
+
+  io.on("connection", (socket) => {
+    if (socket.data.tokenExpiresAt <= Date.now()) {
+      socket.disconnect(true);
+      return;
+    }
+
+    socket.join(`token:${socket.data.tokenFingerprint}`);
+
+    const timer = setTimeout(() => {
+      socket.disconnect(true);
+    }, socket.data.tokenExpiresAt - Date.now());
+
+    socket.on("disconnect", () => {
+      clearTimeout(timer);
+    });
   });
 
   return io;

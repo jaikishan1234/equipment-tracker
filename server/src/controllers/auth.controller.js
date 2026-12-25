@@ -1,8 +1,11 @@
+import { createHash } from "node:crypto";
+
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 
 import env from "../config/env.js";
 import User from "../models/user.model.js";
+import { getIO } from "../sockets/socket.js";
 
 export async function register(req, res, next) {
   try {
@@ -99,6 +102,18 @@ export async function logout(req, res, next) {
       secure: env.NODE_ENV === "production",
       path: "/",
     });
+
+    const token = req.cookies?.token;
+
+    if (token) {
+      try {
+        const fingerprint = createHash("sha256").update(token).digest("hex");
+
+        getIO().in(`token:${fingerprint}`).disconnectSockets(true);
+      } catch {
+        // Socket.IO is not initialized; there are no sockets to disconnect.
+      }
+    }
 
     res.status(200).json({
       success: true,
