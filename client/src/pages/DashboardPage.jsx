@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Plus } from 'lucide-react'
+import socket from '../api/socket.js'
 import { Header } from '../components/Header.jsx'
 import { DeleteEquipmentDialog } from '../features/equipment/DeleteEquipmentDialog.jsx'
 import { EquipmentForm } from '../features/equipment/EquipmentForm.jsx'
@@ -14,22 +15,70 @@ export function DashboardPage() {
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [selectedEquipment, setSelectedEquipment] = useState(null)
   const [equipmentToDelete, setEquipmentToDelete] = useState(null)
+  const equipmentVersionRef = useRef(0)
+  const latestFetchRef = useRef(0)
 
   async function fetchEquipment() {
+    const fetchId = ++latestFetchRef.current
+    const fetchVersion = equipmentVersionRef.current
+
     setLoading(true)
     setError('')
 
     try {
       const response = await getEquipment()
+
+      if (fetchId !== latestFetchRef.current) {
+        return
+      }
+
+      if (fetchVersion !== equipmentVersionRef.current) {
+        return fetchEquipment()
+      }
+
       setEquipment(response.data)
     } catch (error) {
+      if (fetchId !== latestFetchRef.current) {
+        return
+      }
+
+      if (fetchVersion !== equipmentVersionRef.current) {
+        return fetchEquipment()
+      }
+
       setError(
         error.response?.data?.message ||
           'Failed to load equipment. Please try again.',
       )
     } finally {
-      setLoading(false)
+      if (fetchId === latestFetchRef.current) {
+        setLoading(false)
+      }
     }
+  }
+
+  function upsertEquipment(savedEquipment) {
+    equipmentVersionRef.current += 1
+
+    setEquipment((current) => {
+      const exists = current.some((item) => item._id === savedEquipment._id)
+
+      if (exists) {
+        return current.map((item) =>
+          item._id === savedEquipment._id ? savedEquipment : item,
+        )
+      }
+
+      return [savedEquipment, ...current]
+    })
+  }
+
+  function removeEquipmentById(deletedId) {
+    equipmentVersionRef.current += 1
+
+    setEquipment((current) =>
+      current.filter((item) => item._id !== deletedId),
+    )
   }
 
   useEffect(() => {
@@ -38,6 +87,38 @@ export function DashboardPage() {
     }
 
     loadEquipment()
+  }, [])
+
+  useEffect(() => {
+    function handleConnect() {
+      fetchEquipment()
+    }
+
+    function handleEquipmentCreated(createdEquipment) {
+      upsertEquipment(createdEquipment)
+    }
+
+    function handleEquipmentUpdated(updatedEquipment) {
+      upsertEquipment(updatedEquipment)
+    }
+
+    function handleEquipmentDeleted(deletedId) {
+      removeEquipmentById(deletedId)
+    }
+
+    socket.on('connect', handleConnect)
+    socket.on('equipment:created', handleEquipmentCreated)
+    socket.on('equipment:updated', handleEquipmentUpdated)
+    socket.on('equipment:deleted', handleEquipmentDeleted)
+    socket.connect()
+
+    return () => {
+      socket.off('connect', handleConnect)
+      socket.off('equipment:created', handleEquipmentCreated)
+      socket.off('equipment:updated', handleEquipmentUpdated)
+      socket.off('equipment:deleted', handleEquipmentDeleted)
+      socket.disconnect()
+    }
   }, [])
 
   function handleAddEquipment() {
@@ -55,16 +136,8 @@ export function DashboardPage() {
     setSelectedEquipment(null)
   }
 
-  function handleEquipmentSaved(savedEquipment) {
-    if (selectedEquipment) {
-      setEquipment((current) =>
-        current.map((item) =>
-          item._id === savedEquipment._id ? savedEquipment : item,
-        ),
-      )
-    } else {
-      setEquipment((current) => [savedEquipment, ...current])
-    }
+  function handleEquipmentSaved() {
+    fetchEquipment()
   }
 
   function handleDeleteEquipment(item) {
@@ -75,10 +148,8 @@ export function DashboardPage() {
     setEquipmentToDelete(null)
   }
 
-  function handleEquipmentDeleted(deletedId) {
-    setEquipment((current) =>
-      current.filter((item) => item._id !== deletedId),
-    )
+  function handleEquipmentDeleted() {
+    fetchEquipment()
   }
 
   return (
